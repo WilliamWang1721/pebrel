@@ -147,6 +147,8 @@ mod sidebar_new_tab_tests {
 
     #[derive(Default)]
     struct SidebarNewTabProbe {
+        always_visible: bool,
+        icon_paints: std::rc::Rc<std::cell::Cell<usize>>,
         parent_mouse_downs: usize,
         parent_clicks: usize,
         new_tabs: usize,
@@ -155,6 +157,7 @@ mod sidebar_new_tab_tests {
     impl Render for SidebarNewTabProbe {
         fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
             let hover_group: SharedString = "sidebar-new-tab-test-hover".into();
+            let paints = self.icon_paints.clone();
             h_flex()
                 .id("sidebar-new-tab-test-parent")
                 .group(hover_group.clone())
@@ -169,15 +172,45 @@ mod sidebar_new_tab_tests {
                 .child(
                     super::sidebar::sidebar_new_tab_control(
                         hover_group,
+                        self.always_visible,
                         cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.new_tabs += 1;
                         }),
                     )
                     .debug_selector(|| "sidebar-new-tab-probe".to_owned())
-                    .child("+"),
+                    .child(
+                        gpui::canvas(|_, _, _| {}, move |_, _, _, _| paints.set(paints.get() + 1))
+                            .size_full(),
+                    ),
                 )
         }
+    }
+
+    #[gpui::test]
+    fn sidebar_new_tab_paints_at_rest_only_when_enabled(cx: &mut TestAppContext) {
+        cx.update(gpui_component::init);
+        let (probe, cx) = cx.add_window_view(|_, _| SidebarNewTabProbe::default());
+        let paints = probe.read_with(cx, |probe, _| probe.icon_paints.clone());
+        let draw = |cx: &mut gpui::VisualTestContext| {
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+        };
+        cx.simulate_mouse_move(gpui::point(px(250.0), px(80.0)), None, Modifiers::default());
+        for always_visible in [false, true, false] {
+            paints.set(0);
+            probe.update(cx, |probe, cx| {
+                probe.always_visible = always_visible;
+                cx.notify();
+            });
+            draw(cx);
+            assert_eq!(paints.get() > 0, always_visible);
+        }
+        cx.simulate_mouse_move(gpui::point(px(10.0), px(16.0)), None, Modifiers::default());
+        draw(cx);
+        assert!(paints.get() > 0, "hovering anywhere in the Tabs header should reveal the icon");
     }
 
     #[gpui::test]

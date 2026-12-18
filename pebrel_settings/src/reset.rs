@@ -29,6 +29,7 @@ const RESET_KEYS: &[&str] = &[
     "dim_inactive_panes",
     "multiline_paste_confirm",
     "tab_close_visible",
+    "sidebar_new_tab_always_visible",
     "static_tab_titles",
     "terminal_proxy",
     "refresh_environment",
@@ -243,6 +244,24 @@ mod tests {
         let settings = RuntimeSettings::from_raw(&RawSettings::from_text(&restored));
         assert_eq!(settings.focus_follows_mouse, None);
         assert!(settings.dim_inactive_panes);
+    }
+
+    #[test]
+    fn sidebar_new_tab_visibility_is_opt_in_and_resettable() {
+        const KEY: &str = "sidebar_new_tab_always_visible";
+        let visible = |text: &str| {
+            RuntimeSettings::from_raw(&RawSettings::from_text(text)).sidebar_new_tab_always_visible
+        };
+        assert_eq!(crate::ui_value_kind(KEY), Some(crate::UiValueKind::Boolean));
+        for value in ["", "0", "no", "invalid"] {
+            assert!(!visible(&format!("{KEY}={value}")));
+        }
+        let original = "custom=keep\n";
+        let enabled = crate::apply_updates(original, &[(KEY, "1".into())]);
+        assert!(visible(&enabled));
+        assert!(!visible(&crate::apply_updates(&enabled, &[(KEY, "0".into())])));
+        assert_eq!(default_settings_text(&enabled), original);
+        assert!(!visible(original));
     }
 
     #[test]

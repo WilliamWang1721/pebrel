@@ -37,6 +37,32 @@ fn settings_cards_fit_the_window_and_keep_wrapped_controls_inside(cx: &mut TestA
 }
 
 #[gpui::test]
+fn sidebar_new_tab_switch_persists_and_updates_the_live_workspace_setting(cx: &mut TestAppContext) {
+    let _lock = lock_theme_studio();
+    let _settings = SettingsBytesGuard::capture();
+    std::fs::create_dir_all(pebrel_settings::settings_dir()).unwrap();
+    std::fs::write(pebrel_settings::settings_path(), TEST_SETTINGS).unwrap();
+    let (pane, mut window) = open_settings(cx);
+    pane.update(&mut window, |pane, cx| {
+        pane.active_section = 1;
+        pane.active_nav_child = Some(NavChild::Interface);
+        cx.notify();
+    });
+    window.simulate_resize(size(px(1100.0), px(1200.0)));
+    draw(&mut window);
+    for enabled in [true, false] {
+        click("nebula-switch-sidebar_new_tab_always_visible", &mut window);
+        assert_eq!(RuntimeSettings::load().sidebar_new_tab_always_visible, enabled);
+        assert_eq!(
+            window.read(|cx| cx
+                .global::<crate::gpui_shell::config::Settings>()
+                .sidebar_new_tab_always_visible),
+            enabled
+        );
+    }
+}
+
+#[gpui::test]
 fn modified_setting_reset_works_away_from_hover(cx: &mut TestAppContext) {
     let _fixture_guard = lock_theme_studio();
     let _settings_guard = SettingsBytesGuard::capture();

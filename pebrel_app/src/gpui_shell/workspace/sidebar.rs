@@ -13,6 +13,7 @@ const TAB_STATUS_SYMBOL_PX: f32 = 14.0;
 /// 侧栏新建入口的生产命中区；鼠标测试直接复用，避免只验证一个近似按钮。
 pub(super) fn sidebar_new_tab_control(
     header_group: SharedString,
+    always_visible: bool,
     on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
 ) -> gpui::Stateful<gpui::Div> {
     h_flex()
@@ -22,8 +23,9 @@ pub(super) fn sidebar_new_tab_control(
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .invisible()
-        .group_hover(header_group, |button| button.visible())
+        .when(!always_visible, |button| {
+            button.invisible().group_hover(header_group, |button| button.visible())
+        })
         // Header controls own the entire gesture, including mouse-down.
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(on_click)
@@ -221,6 +223,7 @@ impl NebulaWorkspace {
         // 标题使用界面字体，状态短标保留等宽字体。
         let settings = cx.try_global::<crate::gpui_shell::config::Settings>();
         let tab_close_visible = settings.map(|settings| settings.tab_close_visible).unwrap_or(true);
+        let new_tab_always_visible = settings.is_some_and(|s| s.sidebar_new_tab_always_visible);
         let tab_reveal = settings
             .map(|settings| settings.tab_reveal)
             .unwrap_or(pebrel_settings::TabRevealName::Slide);
@@ -659,11 +662,14 @@ impl NebulaWorkspace {
                                 // shell，不经过选择器。三点才是 NewTabMenu。
                                 sidebar_new_tab_control(
                                     header_group,
+                                    new_tab_always_visible,
                                     cx.listener(|this, _, window, cx| {
                                         cx.stop_propagation();
                                         this.add_terminal(window, cx);
                                     }),
                                 )
+                                    .role(gpui::Role::Button)
+                                    .aria_label(language.text(Message::ChromeNewTerminalCtrlShiftT))
                                     .rounded(px(8.0))
                                     .text_color(muted)
                                     .hover(|button| button.bg(hover_bg).text_color(theme.foreground))

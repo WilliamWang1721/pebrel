@@ -102,6 +102,15 @@ impl SettingsPane {
                 self.runtime.tab_close_visible,
                 cx,
             ))
+            .child(self.switch_row(
+                "sidebar_new_tab_always_visible",
+                language.text(crate::i18n::Message::SettingsAppearanceSidebarNewTabAlwaysVisible),
+                language.text(
+                    crate::i18n::Message::SettingsAppearanceSidebarNewTabAlwaysVisibleDescription,
+                ),
+                self.runtime.sidebar_new_tab_always_visible,
+                cx,
+            ))
             .child(self.select_row(
                 "language",
                 language.text(crate::i18n::Message::CommonLanguage),

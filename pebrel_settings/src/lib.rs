@@ -957,6 +957,7 @@ pub struct RuntimeSettings {
     pub multiline_paste_confirm: bool,
     /// 标签页关闭按钮（叉号）是否渲染：关 = 不渲染，仍可用中键关闭。
     pub tab_close_visible: bool,
+    pub sidebar_new_tab_always_visible: bool,
     /// Keep the automatic tab title on the local directory or SSH destination.
     pub static_tab_titles: bool,
     /// 新建本地终端是否把 Windows 系统代理写入代理环境变量。自定义代理地址
@@ -1172,6 +1173,9 @@ impl RuntimeSettings {
             dim_inactive_panes: raw.bool_on("dim_inactive_panes").unwrap_or(true),
             multiline_paste_confirm: raw.bool_on("multiline_paste_confirm").unwrap_or(true),
             tab_close_visible: raw.bool_on("tab_close_visible").unwrap_or(true),
+            sidebar_new_tab_always_visible: raw
+                .bool_on("sidebar_new_tab_always_visible")
+                .unwrap_or(false),
             static_tab_titles: raw.bool_on("static_tab_titles").unwrap_or(false),
             terminal_proxy: raw.bool_on("terminal_proxy").unwrap_or(false),
             refresh_environment: raw.bool_on("refresh_environment").unwrap_or(true),

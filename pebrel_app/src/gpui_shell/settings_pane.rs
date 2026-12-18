@@ -437,6 +437,7 @@ impl SettingsPane {
             "ai_toasts"
                 | "focus_follows_mouse"
                 | "dim_inactive_panes"
+                | "sidebar_new_tab_always_visible"
                 | "refresh_environment"
                 | "command_history_persist"
                 | "automatic_command_views"
@@ -829,6 +830,7 @@ impl SettingsPane {
             "settings_follow_opacity" => flag!(settings_follow_opacity),
             "multiline_paste_confirm" => flag!(multiline_paste_confirm),
             "tab_close_visible" => flag!(tab_close_visible),
+            "sidebar_new_tab_always_visible" => flag!(sidebar_new_tab_always_visible),
             "static_tab_titles" => flag!(static_tab_titles),
             "terminal_proxy" => flag!(terminal_proxy),
             "refresh_environment" => flag!(refresh_environment),
