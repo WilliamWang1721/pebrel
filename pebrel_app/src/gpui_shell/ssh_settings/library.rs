@@ -431,6 +431,19 @@ impl SettingsPane {
             .into_any_element()
     }
 
+    /// This action only changes visibility. Do not commit another host's pending
+    /// deletion early just because the user wants to hide a config alias.
+    fn hide_config_host_from_list(&mut self, host: &str, cx: &mut Context<Self>) {
+        if self.ssh_delete_undo.is_some() || !self.ssh_hosts.is_from_config(host) {
+            return;
+        }
+        self.ssh_apply(
+            |lists| lists.hide_config_host(host),
+            SshStatus::ConfigHostHidden(host.to_owned()),
+            cx,
+        );
+    }
+
     fn render_library_host(
         &self,
         host: String,
@@ -466,6 +479,7 @@ impl SettingsPane {
         let menu_host = host.clone();
         let hover_group: SharedString = format!("ssh-host-actions-{ix}").into();
         let connect_host = host.clone();
+        let row_host = host.clone();
         let delete_host = host;
         let chip = |label: String| {
             div()
@@ -511,7 +525,11 @@ impl SettingsPane {
                 .child(
                     Button::new(SharedString::from(format!("ssh-delete-{ix}")))
                         .debug_selector(move || format!("ssh-delete-{ix}"))
-                        .label(language.text(Message::HostsConfirmDelete))
+                        .label(language.text(if from_config {
+                            Message::HostsHideAndForget
+                        } else {
+                            Message::HostsConfirmDelete
+                        }))
                         .danger()
                         .small()
                         .h(px(32.0))
@@ -535,6 +553,35 @@ impl SettingsPane {
             h_flex()
                 .gap(px(4.0))
                 .flex_shrink_0()
+                .child(
+                    Button::new(SharedString::from(format!("ssh-row-remove-{ix}")))
+                        .debug_selector(move || format!("ssh-row-remove-{ix}"))
+                        .icon(if from_config {
+                            Icon::new(IconName::EyeOff)
+                        } else {
+                            Icon::default().path(crate::gpui_shell::assets::nav::TRASH)
+                        })
+                        .ghost()
+                        .small()
+                        .size(px(32.0))
+                        .tooltip(language.text(if from_config {
+                            Message::HostsHideFromList
+                        } else {
+                            Message::LauncherDelete
+                        }))
+                        .disabled(
+                            self.ssh_library.busy
+                                || (from_config && self.ssh_delete_undo.is_some()),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if from_config {
+                                this.hide_config_host_from_list(&row_host, cx);
+                            } else {
+                                this.ssh_delete_confirm = Some(row_host.clone());
+                                cx.notify();
+                            }
+                        })),
+                )
                 .child(
                     HostMoreTrigger {
                         hover_group: hover_group.clone(),
@@ -874,7 +921,7 @@ fn host_actions(
     .separator()
     .item(
         PopupMenuItem::new(language.text(if from_config {
-            Message::SettingsSshHideConfigHost
+            Message::HostsHideAndForget
         } else {
             Message::LauncherDelete
         }))

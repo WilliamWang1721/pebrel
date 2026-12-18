@@ -69,7 +69,7 @@ fn prototype_ssh_rows_keep_icon_anchors_and_compact_filter(cx: &mut gpui::TestAp
         assert!(cx.debug_bounds("host-scope-2").is_some());
         assert!(cx.debug_bounds("host-scope-3").is_none());
         assert!(cx.debug_bounds("ssh-toggle-hidden").is_some());
-        for name in ["ssh-more-0", "ssh-connect-0"] {
+        for name in ["ssh-row-remove-0", "ssh-more-0", "ssh-connect-0"] {
             let action = cx.debug_bounds(name).expect("visible management action");
             assert!(action.size.width >= px(32.0) && action.size.height >= px(32.0));
             assert!(action.right() <= first.right());
@@ -133,6 +133,20 @@ fn prototype_ssh_rows_keep_icon_anchors_and_compact_filter(cx: &mut gpui::TestAp
         window.refresh();
         window.draw(cx).clear(cx);
     });
+    let remove = cx.debug_bounds("ssh-row-remove-0").unwrap();
+    cx.simulate_click(remove.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    pane.read_with(cx, |pane, _| {
+        assert_eq!(pane.ssh_delete_confirm.as_deref(), Some("second-host"));
+        assert_eq!(pane.ssh_hosts.saved.len(), 2);
+        assert!(pane.ssh_delete_undo.is_none());
+    });
+    cx.simulate_click(cancel.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
     let hidden = cx.debug_bounds("ssh-toggle-hidden").unwrap();
     cx.simulate_click(hidden.center(), gpui::Modifiers::default());
     cx.run_until_parked();
@@ -156,6 +170,83 @@ fn prototype_ssh_rows_keep_icon_anchors_and_compact_filter(cx: &mut gpui::TestAp
             assert!(pane.filtered_library_hosts(cx).is_empty());
         })
     });
+}
+
+#[cfg(feature = "gpui-test-support")]
+#[gpui::test]
+fn imported_ssh_row_hides_and_restores_without_forgetting(cx: &mut gpui::TestAppContext) {
+    use crate::gpui_shell::settings_fixture::{SettingsBytesGuard, lock_theme_studio};
+    use crate::gpui_shell::ssh_hosts::SshHostLists;
+    let _lock = lock_theme_studio();
+    let _settings = SettingsBytesGuard::capture();
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config");
+    let alias = "imported-fixture";
+    let contents = "Host imported-fixture\n  HostName example.invalid\n";
+    std::fs::write(&config, contents).unwrap();
+    let configured = crate::ssh::hosts::discover(&config, dir.path(), dir.path(), &|| false);
+    assert_eq!(configured, [alias]);
+    cx.update(|cx| {
+        gpui_component::init(cx);
+        cx.set_global(crate::gpui_shell::config::Settings::load(pebrel_settings::ThemeName::Nord));
+    });
+    let mut pane = None;
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|cx| SettingsPane::new(window, cx));
+        view.update(cx, |pane, cx| {
+            pane.manage_launcher_ssh(String::new(), false, window, cx);
+            pane.ssh_delete_confirm = None;
+            pane.ssh_hosts = SshHostLists {
+                configured,
+                saved: vec![alias.into()],
+                pinned: vec![alias.into()],
+                ..Default::default()
+            };
+            let mut profile = pane.ssh_hosts.profiles.for_destination(alias);
+            profile.label = Some("Fixture".into());
+            pane.ssh_hosts.profiles.upsert(profile);
+        });
+        pane = Some(view.clone());
+        gpui_component::Root::new(view, window, cx)
+    });
+    let pane = pane.unwrap();
+    cx.simulate_resize(gpui::size(px(1000.0), px(900.0)));
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    let remove = cx.debug_bounds("ssh-row-remove-0").expect("visible without opening a menu");
+    cx.simulate_click(remove.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    pane.read_with(cx, |pane, cx| {
+        assert!(pane.filtered_library_hosts(cx).is_empty());
+        assert!(pane.ssh_hosts.merged_with_labels().is_empty());
+        assert_eq!(pane.ssh_hosts.hidden_hosts(), [alias]);
+        assert!(pane.ssh_delete_confirm.is_none() && pane.ssh_delete_undo.is_none());
+        assert!(
+            matches!(&pane.ssh_status, Some(SshStatus::ConfigHostHidden(host)) if host == alias)
+        );
+    });
+    assert_eq!(pebrel_settings::RawSettings::load().value("hidden_hosts"), Some(alias));
+    for selector in ["ssh-toggle-hidden", "nebula-btn-ssh-restore-0"] {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        let action = cx.debug_bounds(selector).unwrap();
+        cx.simulate_click(action.center(), gpui::Modifiers::default());
+        cx.run_until_parked();
+    }
+    pane.read_with(cx, |pane, cx| {
+        assert_eq!(pane.filtered_library_hosts(cx), [alias]);
+        assert_eq!(pane.ssh_hosts.merged_with_labels(), [(alias.to_owned(), "Fixture".to_owned())]);
+        assert!(pane.ssh_hosts.hidden_hosts().is_empty());
+        assert!(pane.ssh_hosts.is_pinned(alias));
+        assert_eq!(pane.ssh_hosts.saved, [alias]);
+    });
+    assert!(pebrel_settings::RawSettings::load().value("hidden_hosts").unwrap_or("").is_empty());
+    assert_eq!(std::fs::read_to_string(config).unwrap(), contents);
 }
 
 #[test]

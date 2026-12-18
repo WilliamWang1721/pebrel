@@ -228,6 +228,7 @@ pub(in crate::gpui_shell) enum SshStatus {
     Pinned,
     Imported(usize),
     Opening(String),
+    ConfigHostHidden(String),
     DeleteCommitted { hidden_config: bool },
     CleanupPartial(String),
     Restored(String),
@@ -287,6 +288,10 @@ impl SshStatus {
             Self::Opening(host) => {
                 format!("{} {host}…", language.pick("正在打开", "Opening"))
             },
+            Self::ConfigHostHidden(host) => language.format(
+                crate::i18n::Message::HostsConfigHostHidden,
+                &[("host", host)],
+            ),
             Self::DeleteCommitted { hidden_config: true } => language
                 .pick(
                     "已隐藏 config 别名，并清理 Pebrel Profile 与凭据",

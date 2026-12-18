@@ -116,6 +116,14 @@ impl SshHostLists {
         }
     }
 
+    /// Hiding a read-only alias is a visibility preference. Keep its recent
+    /// position, pin and saved profile so restoring it is lossless.
+    pub fn hide_config_host(&mut self, host: &str) {
+        if self.is_from_config(host) && !self.hidden.iter().any(|entry| entry == host) {
+            self.hidden.push(host.to_owned());
+        }
+    }
+
     /// 把隐藏的 config 别名放回列表。
     pub fn restore_hidden(&mut self, host: &str) {
         self.hidden.retain(|entry| entry != host);
@@ -161,6 +169,26 @@ mod tests {
             1,
             "re-remember moves instead of duplicating"
         );
+    }
+
+    #[test]
+    fn hide_is_idempotent_only_for_config_aliases_and_preserves_original_order() {
+        let mut lists = SshHostLists {
+            saved: vec!["managed".into(), "config-alias".into()],
+            pinned: vec!["config-alias".into()],
+            configured: vec!["config-alias".into()],
+            ..Default::default()
+        };
+        let before = lists.merged_with_labels();
+        lists.hide_config_host("managed");
+        assert_eq!(lists.merged_with_labels(), before);
+        lists.hide_config_host("config-alias");
+        lists.hide_config_host("config-alias");
+        assert_eq!(lists.hidden_hosts(), ["config-alias"]);
+        assert_eq!(lists.merged(), ["managed"]);
+        lists.restore_hidden("config-alias");
+        assert_eq!(lists.merged_with_labels(), before);
+        assert!(lists.is_pinned("config-alias"));
     }
 
     #[test]
